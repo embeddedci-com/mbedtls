@@ -181,6 +181,7 @@ static int ssl_tls13_reset_key_share(mbedtls_ssl_context *ssl)
 
 #if defined(MBEDTLS_SSL_TLS1_3_KEY_EXCHANGE_MODE_SOME_EPHEMERAL_ENABLED)
     if (mbedtls_ssl_tls13_named_group_is_ecdhe(group_id) ||
+        mbedtls_ssl_tls13_named_group_is_hybrid(group_id) ||
         mbedtls_ssl_tls13_named_group_is_ffdh(group_id)) {
         int ret = MBEDTLS_ERR_ERROR_CORRUPTION_DETECTED;
         psa_status_t status = PSA_ERROR_CORRUPTION_DETECTED;
@@ -194,6 +195,9 @@ static int ssl_tls13_reset_key_share(mbedtls_ssl_context *ssl)
         }
 
         ssl->handshake->xxdh_psa_privkey = MBEDTLS_SVC_KEY_ID_INIT;
+#if defined(MBEDTLS_SSL_TLS1_3_X25519MLKEM768)
+        mbedtls_ssl_tls13_hybrid_reset(ssl->handshake);
+#endif
         ssl->handshake->tls13_key_exchange_inputs &=
             ~MBEDTLS_SSL_TLS1_3_KEY_EXCHANGE_INPUT_EPHEMERAL_BOTH;
         return 0;
@@ -225,6 +229,10 @@ static int ssl_tls13_get_default_group_id(mbedtls_ssl_context *ssl,
     }
 
     for (; *group_list != 0; group_list++) {
+        if (mbedtls_ssl_tls13_named_group_is_hybrid(*group_list)) {
+            *group_id = *group_list;
+            return 0;
+        }
 #if defined(PSA_WANT_ALG_ECDH)
         if ((mbedtls_ssl_get_psa_curve_info_from_tls_id(
                  *group_list, NULL, NULL) == PSA_SUCCESS) &&
@@ -288,6 +296,7 @@ static int ssl_tls13_write_key_share_ext(mbedtls_ssl_context *ssl,
     /* HRR could already have requested something else. */
     group_id = ssl->handshake->offered_group_id;
     if (!mbedtls_ssl_tls13_named_group_is_ecdhe(group_id) &&
+        !mbedtls_ssl_tls13_named_group_is_hybrid(group_id) &&
         !mbedtls_ssl_tls13_named_group_is_ffdh(group_id)) {
         MBEDTLS_SSL_PROC_CHK(ssl_tls13_get_default_group_id(ssl,
                                                             &group_id));
@@ -304,6 +313,7 @@ static int ssl_tls13_write_key_share_ext(mbedtls_ssl_context *ssl,
     client_shares = p;
 #if defined(PSA_WANT_ALG_ECDH) || defined(PSA_WANT_ALG_FFDH)
     if (mbedtls_ssl_tls13_named_group_is_ecdhe(group_id) ||
+        mbedtls_ssl_tls13_named_group_is_hybrid(group_id) ||
         mbedtls_ssl_tls13_named_group_is_ffdh(group_id)) {
         /* Pointer to group */
         unsigned char *group = p;
@@ -409,6 +419,10 @@ static int ssl_tls13_parse_hrr_key_share_ext(mbedtls_ssl_context *ssl,
         if (*group_list != selected_group) {
             continue;
         }
+        if (mbedtls_ssl_tls13_named_group_is_hybrid(*group_list)) {
+            found = 1;
+            break;
+        }
 #if defined(PSA_WANT_ALG_ECDH)
         if (mbedtls_ssl_tls13_named_group_is_ecdhe(*group_list)) {
             if (mbedtls_ssl_get_psa_curve_info_from_tls_id(
@@ -495,6 +509,15 @@ static int ssl_tls13_parse_key_share_ext(mbedtls_ssl_context *ssl,
         return MBEDTLS_ERR_SSL_HANDSHAKE_FAILURE;
     }
 
+#if defined(MBEDTLS_SSL_TLS1_3_X25519MLKEM768)
+    if (mbedtls_ssl_tls13_named_group_is_hybrid(group)) {
+        MBEDTLS_SSL_CHK_BUF_READ_PTR(p, end, 2);
+        size_t share_len = MBEDTLS_GET_UINT16_BE(p, 0);
+        p += 2;
+        MBEDTLS_SSL_CHK_BUF_READ_PTR(p, end, share_len);
+        return mbedtls_ssl_tls13_hybrid_read_share(ssl, p, share_len);
+    }
+#endif
 #if defined(MBEDTLS_SSL_TLS1_3_KEY_EXCHANGE_MODE_SOME_EPHEMERAL_ENABLED)
     if (mbedtls_ssl_tls13_named_group_is_ecdhe(group) ||
         mbedtls_ssl_tls13_named_group_is_ffdh(group)) {

@@ -4504,6 +4504,10 @@ void mbedtls_ssl_handshake_free(mbedtls_ssl_context *ssl)
         return;
     }
 
+#if defined(MBEDTLS_SSL_TLS1_3_X25519MLKEM768)
+    mbedtls_ssl_tls13_hybrid_reset(handshake);
+#endif
+
 #if defined(MBEDTLS_SSL_HANDSHAKE_WITH_CERT_ENABLED)
 #if defined(MBEDTLS_SSL_PROTO_TLS1_3)
     if (ssl->handshake->certificate_request_context) {

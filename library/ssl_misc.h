@@ -796,6 +796,13 @@ struct mbedtls_ssl_handshake_params {
     size_t xxdh_psa_peerkey_len;
 #endif /* MBEDTLS_KEY_EXCHANGE_SOME_XXDH_PSA_ANY_ENABLED */
 
+#if defined(MBEDTLS_SSL_TLS1_3_X25519MLKEM768)
+    unsigned char *mlkem_dk;                    /*!< client: our decapsulation key */
+    unsigned char *mlkem_peer_ek;               /*!< server: the client's encapsulation key */
+    unsigned char mlkem_secret[MBEDTLS_SSL_MLKEM768_SECRET_LEN];
+    uint8_t mlkem_secret_set;
+#endif
+
 #if defined(MBEDTLS_KEY_EXCHANGE_ECJPAKE_ENABLED)
     psa_pake_operation_t psa_pake_ctx;        /*!< EC J-PAKE key exchange */
     mbedtls_svc_key_id_t psa_pake_password;
@@ -2299,6 +2306,28 @@ static inline int mbedtls_ssl_tls13_named_group_is_ffdh(uint16_t named_group)
            named_group <= MBEDTLS_SSL_IANA_TLS_GROUP_FFDHE8192;
 }
 
+#if defined(MBEDTLS_SSL_TLS1_3_X25519MLKEM768)
+/* ssl_tls13_hybrid.c */
+void mbedtls_ssl_tls13_hybrid_reset(mbedtls_ssl_handshake_params *handshake);
+MBEDTLS_CHECK_RETURN_CRITICAL
+int mbedtls_ssl_tls13_hybrid_write_share(mbedtls_ssl_context *ssl, unsigned char *buf,
+                                         unsigned char *end, size_t *out_len);
+MBEDTLS_CHECK_RETURN_CRITICAL
+int mbedtls_ssl_tls13_hybrid_read_share(mbedtls_ssl_context *ssl, const unsigned char *buf, size_t len);
+MBEDTLS_CHECK_RETURN_CRITICAL
+int mbedtls_ssl_tls13_hybrid_take_secret(mbedtls_ssl_handshake_params *handshake, unsigned char *out);
+#endif
+
+static inline int mbedtls_ssl_tls13_named_group_is_hybrid(uint16_t named_group)
+{
+#if defined(MBEDTLS_SSL_TLS1_3_X25519MLKEM768)
+    return named_group == MBEDTLS_SSL_IANA_TLS_GROUP_X25519MLKEM768;
+#else
+    (void) named_group;
+    return 0;
+#endif
+}
+
 static inline int mbedtls_ssl_named_group_is_offered(
     const mbedtls_ssl_context *ssl, uint16_t named_group)
 {
@@ -2319,6 +2348,9 @@ static inline int mbedtls_ssl_named_group_is_offered(
 
 static inline int mbedtls_ssl_named_group_is_supported(uint16_t named_group)
 {
+    if (mbedtls_ssl_tls13_named_group_is_hybrid(named_group)) {
+        return 1;
+    }
 #if defined(PSA_WANT_ALG_ECDH)
     if (mbedtls_ssl_tls13_named_group_is_ecdhe(named_group)) {
         if (mbedtls_ssl_is_tls_id_supported(named_group)) {

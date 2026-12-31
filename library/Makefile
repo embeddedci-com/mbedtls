@@ -138,7 +138,8 @@ OBJS_TLS= \
 	  ssl_tls12_server.o \
 	  ssl_tls13_keys.o \
 	  ssl_tls13_client.o \
-	  ssl_tls13_server.o \
+	  ssl_tls13_hybrid.o \
+	      ssl_tls13_server.o \
 	  ssl_tls13_generic.o \
 	  timing.o \
 	  version.o \

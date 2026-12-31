@@ -779,6 +779,17 @@
 #define MBEDTLS_SSL_TLS1_3_COMPATIBILITY_MODE
 
 /**
+ * \def MBEDTLS_SSL_TLS1_3_X25519MLKEM768
+ *
+ * EmbeddedCI addition: the TLS 1.3 hybrid group X25519MLKEM768 (library/ssl_tls13_hybrid.c).
+ * The application provides ML-KEM-768 (mbedtls_ssl_mlkem768_keypair() and so on in ssl.h) and
+ * lists MBEDTLS_SSL_IANA_TLS_GROUP_X25519MLKEM768 in mbedtls_ssl_conf_groups().
+ *
+ * Requires: MBEDTLS_SSL_PROTO_TLS1_3, PSA_WANT_ALG_ECDH, PSA_WANT_ECC_MONTGOMERY_255
+ */
+//#define MBEDTLS_SSL_TLS1_3_X25519MLKEM768
+
+/**
  * \def MBEDTLS_SSL_TLS1_3_KEY_EXCHANGE_MODE_EPHEMERAL_ENABLED
  *
  * Enable TLS 1.3 ephemeral key exchange mode.

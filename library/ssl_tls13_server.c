@@ -1017,6 +1017,14 @@ int mbedtls_ssl_tls13_parse_key_shares_ext(mbedtls_ssl_context *ssl,
             continue;
         }
 
+#if defined(MBEDTLS_SSL_TLS1_3_X25519MLKEM768)
+        if (mbedtls_ssl_tls13_named_group_is_hybrid(group)) {
+            ret = mbedtls_ssl_tls13_hybrid_read_share(ssl, key_exchange, key_exchange_len);
+            if (ret != 0) {
+                return ret;
+            }
+        } else
+#endif
         /*
          * ECDHE and FFDHE groups are supported
          */
@@ -2249,6 +2257,7 @@ static int ssl_tls13_generate_and_write_key_share(mbedtls_ssl_context *ssl,
 
 #if defined(MBEDTLS_SSL_TLS1_3_KEY_EXCHANGE_MODE_SOME_EPHEMERAL_ENABLED)
     if (mbedtls_ssl_tls13_named_group_is_ecdhe(named_group) ||
+        mbedtls_ssl_tls13_named_group_is_hybrid(named_group) ||
         mbedtls_ssl_tls13_named_group_is_ffdh(named_group)) {
         ret = mbedtls_ssl_tls13_generate_and_write_xxdh_key_exchange(
             ssl, named_group, buf, end, out_len);

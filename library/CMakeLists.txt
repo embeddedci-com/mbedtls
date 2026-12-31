@@ -29,6 +29,7 @@ set(src_tls
     ssl_tls12_client.c
     ssl_tls12_server.c
     ssl_tls13_keys.c
+    ssl_tls13_hybrid.c
     ssl_tls13_server.c
     ssl_tls13_client.c
     ssl_tls13_generic.c
