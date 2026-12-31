@@ -1503,11 +1503,12 @@ static int ssl_tls13_key_schedule_stage_handshake(mbedtls_ssl_context *ssl)
      */
     if (mbedtls_ssl_tls13_key_exchange_mode_with_ephemeral(ssl)) {
         if (mbedtls_ssl_tls13_named_group_is_ecdhe(handshake->offered_group_id) ||
+            mbedtls_ssl_tls13_named_group_is_hybrid(handshake->offered_group_id) ||
             mbedtls_ssl_tls13_named_group_is_ffdh(handshake->offered_group_id)) {
 #if defined(PSA_WANT_ALG_ECDH) || defined(PSA_WANT_ALG_FFDH)
             psa_algorithm_t alg =
-                mbedtls_ssl_tls13_named_group_is_ecdhe(handshake->offered_group_id) ?
-                PSA_ALG_ECDH : PSA_ALG_FFDH;
+                mbedtls_ssl_tls13_named_group_is_ffdh(handshake->offered_group_id) ?
+                PSA_ALG_FFDH : PSA_ALG_ECDH;
 
             /* Compute ECDH shared secret. */
             psa_status_t status = PSA_ERROR_GENERIC_ERROR;
@@ -1544,6 +1545,26 @@ static int ssl_tls13_key_schedule_stage_handshake(mbedtls_ssl_context *ssl)
             }
 
             handshake->xxdh_psa_privkey = MBEDTLS_SVC_KEY_ID_INIT;
+
+#if defined(MBEDTLS_SSL_TLS1_3_X25519MLKEM768)
+            if (mbedtls_ssl_tls13_named_group_is_hybrid(handshake->offered_group_id)) {
+                /* RFC 10024: the ML-KEM secret first, then the X25519 one */
+                size_t both_len = MBEDTLS_SSL_MLKEM768_SECRET_LEN + shared_secret_len;
+                unsigned char *both = mbedtls_calloc(1, both_len);
+                if (both == NULL) {
+                    ret = MBEDTLS_ERR_SSL_ALLOC_FAILED;
+                    goto cleanup;
+                }
+                memcpy(both + MBEDTLS_SSL_MLKEM768_SECRET_LEN, shared_secret, shared_secret_len);
+                mbedtls_zeroize_and_free(shared_secret, shared_secret_len);
+                shared_secret = both;
+                shared_secret_len = both_len;
+                ret = mbedtls_ssl_tls13_hybrid_take_secret(handshake, shared_secret);
+                if (ret != 0) {
+                    goto cleanup;
+                }
+            }
+#endif
 #endif /* PSA_WANT_ALG_ECDH || PSA_WANT_ALG_FFDH */
         } else {
             MBEDTLS_SSL_DEBUG_MSG(1, ("Group not supported."));

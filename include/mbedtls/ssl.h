@@ -237,6 +237,8 @@
 #define MBEDTLS_SSL_IANA_TLS_GROUP_FFDHE4096     0x0102
 #define MBEDTLS_SSL_IANA_TLS_GROUP_FFDHE6144     0x0103
 #define MBEDTLS_SSL_IANA_TLS_GROUP_FFDHE8192     0x0104
+/* RFC 10024: hybrid of X25519 and ML-KEM-768 (MBEDTLS_SSL_TLS1_3_X25519MLKEM768) */
+#define MBEDTLS_SSL_IANA_TLS_GROUP_X25519MLKEM768 0x11EC
 
 /*
  * TLS 1.3 Key Exchange Modes
@@ -3930,6 +3932,11 @@ typedef struct {
 #else
 #define MBEDTLS_SSL_HAVE_GROUP_X25519 0
 #endif
+#if defined(MBEDTLS_SSL_TLS1_3_X25519MLKEM768)
+#define MBEDTLS_SSL_HAVE_GROUP_X25519MLKEM768 1
+#else
+#define MBEDTLS_SSL_HAVE_GROUP_X25519MLKEM768 0
+#endif
 #if defined(PSA_WANT_ECC_SECP_R1_256)
 #define MBEDTLS_SSL_HAVE_GROUP_SECP256R1 1
 #else
@@ -3996,6 +4003,19 @@ typedef struct {
 #define MBEDTLS_SSL_HAVE_GROUP_FFDHE8192 0
 #endif
 
+#if defined(MBEDTLS_SSL_TLS1_3_X25519MLKEM768)
+#define MBEDTLS_SSL_MLKEM768_EK_LEN     1184u  /* encapsulation (public) key */
+#define MBEDTLS_SSL_MLKEM768_DK_LEN     2400u  /* decapsulation (private) key */
+#define MBEDTLS_SSL_MLKEM768_CT_LEN     1088u  /* ciphertext */
+#define MBEDTLS_SSL_MLKEM768_SECRET_LEN   32u
+/* ML-KEM-768 (FIPS 203), provided by the application. Each returns 0 or a negative error.
+   _encaps() checks the encapsulation key (FIPS 203, section 7.2) and returns
+   MBEDTLS_ERR_SSL_ILLEGAL_PARAMETER when that fails. */
+int mbedtls_ssl_mlkem768_keypair(unsigned char *ek, unsigned char *dk);
+int mbedtls_ssl_mlkem768_encaps(unsigned char *ct, unsigned char *secret, const unsigned char *ek);
+int mbedtls_ssl_mlkem768_decaps(unsigned char *secret, const unsigned char *ct, const unsigned char *dk);
+#endif
+
 /**
  * Initializer for a list of known TLS 1.2 named elliptic curves and
  * TLS 1.3 groups, with their names.
@@ -4006,6 +4026,7 @@ typedef struct {
 #define MBEDTLS_SSL_IANA_TLS_GROUPS_INFO                                                           \
     {                                                                                              \
         { MBEDTLS_SSL_IANA_TLS_GROUP_X25519, "x25519", MBEDTLS_SSL_HAVE_GROUP_X25519 },            \
+        { MBEDTLS_SSL_IANA_TLS_GROUP_X25519MLKEM768, "X25519MLKEM768", MBEDTLS_SSL_HAVE_GROUP_X25519MLKEM768 }, \
         { MBEDTLS_SSL_IANA_TLS_GROUP_SECP256R1, "secp256r1", MBEDTLS_SSL_HAVE_GROUP_SECP256R1 },   \
         { MBEDTLS_SSL_IANA_TLS_GROUP_SECP256K1, "secp256k1", MBEDTLS_SSL_HAVE_GROUP_SECP256K1 },   \
         { MBEDTLS_SSL_IANA_TLS_GROUP_SECP384R1, "secp384r1", MBEDTLS_SSL_HAVE_GROUP_SECP384R1 },   \
