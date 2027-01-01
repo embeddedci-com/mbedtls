@@ -1534,6 +1534,14 @@ static int ssl_tls13_key_schedule_stage_handshake(mbedtls_ssl_context *ssl)
             if (status != PSA_SUCCESS) {
                 ret = PSA_TO_MBEDTLS_ERR(status);
                 MBEDTLS_SSL_DEBUG_RET(1, "psa_raw_key_agreement", ret);
+                /* RFC 8446, sections 4.2.8.2 and 7.4.2 (RFC 10024, section 4.3 for the hybrid): a
+                 * public value that is not valid, or an all-zero X25519 secret. */
+                if (status == PSA_ERROR_INVALID_ARGUMENT) {
+                    ret = MBEDTLS_ERR_SSL_ILLEGAL_PARAMETER;
+                    MBEDTLS_SSL_PEND_FATAL_ALERT(MBEDTLS_SSL_ALERT_MSG_ILLEGAL_PARAMETER, ret);
+                } else {
+                    MBEDTLS_SSL_PEND_FATAL_ALERT(MBEDTLS_SSL_ALERT_MSG_INTERNAL_ERROR, ret);
+                }
                 goto cleanup;
             }
 
