@@ -2572,6 +2572,11 @@ static int ssl_tls13_finalize_server_hello(mbedtls_ssl_context *ssl)
         MBEDTLS_SSL_DEBUG_RET(1,
                               "mbedtls_ssl_tls13_compute_handshake_transform",
                               ret);
+        /* The ServerHello is still in the output buffer, and mbedtls_ssl_send_alert_message() sends
+         * what is there instead of the alert. Send it first, so that the alert goes out too. */
+        if (ssl->out_left != 0) {
+            (void) mbedtls_ssl_flush_output(ssl);
+        }
         return ret;
     }
 

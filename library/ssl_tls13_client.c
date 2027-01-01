@@ -1981,7 +1981,8 @@ static int ssl_tls13_postprocess_server_hello(mbedtls_ssl_context *ssl)
     ssl->session_in = ssl->session_negotiate;
 
 cleanup:
-    if (ret != 0) {
+    /* Keep a more specific alert, such as illegal_parameter for an invalid key share. */
+    if (ret != 0 && !ssl->send_alert) {
         MBEDTLS_SSL_PEND_FATAL_ALERT(
             MBEDTLS_SSL_ALERT_MSG_HANDSHAKE_FAILURE,
             MBEDTLS_ERR_SSL_HANDSHAKE_FAILURE);

@@ -117,6 +117,9 @@ int mbedtls_ssl_tls13_hybrid_read_share(mbedtls_ssl_context *ssl, const unsigned
         ret = mbedtls_ssl_mlkem768_decaps(handshake->mlkem_secret, buf, handshake->mlkem_dk);
         drop(&handshake->mlkem_dk, MBEDTLS_SSL_MLKEM768_DK_LEN);
         if (ret != 0) {
+            /* RFC 10024, section 4.2 (a changed ciphertext does not end up here: FIPS 203 gives
+             * another secret for it, and the handshake fails at the first protected record) */
+            MBEDTLS_SSL_PEND_FATAL_ALERT(MBEDTLS_SSL_ALERT_MSG_INTERNAL_ERROR, ret);
             return ret;
         }
         handshake->mlkem_secret_set = 1;
